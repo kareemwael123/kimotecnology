@@ -23,6 +23,7 @@ const OWNER_HASH =
   "82ad2457b774a03c01438544d34d93d4c924638d23aee271b9c489d780790e05";
 
 async function sha256(value) {
+  if (!globalThis.crypto?.subtle) return "";
   const bytes = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(String(value || "").toLowerCase()),
@@ -33,15 +34,21 @@ async function sha256(value) {
 }
 
 async function isOwner(user) {
-  return Boolean(
-    user?.email &&
-      user.emailVerified &&
-      (await sha256(user.email)) === OWNER_HASH,
-  );
+  if (!user?.email || !user.emailVerified) return false;
+  if (!globalThis.crypto?.subtle) return false;
+  return (await sha256(user.email)) === OWNER_HASH;
 }
 
 export const isStatic = true;
 export const homeDomain = "kimotechnology.net";
+
+if (
+  typeof location !== "undefined" &&
+  location.protocol === "http:" &&
+  !["localhost", "127.0.0.1"].includes(location.hostname)
+) {
+  location.replace(location.href.replace(/^http:/, "https:"));
+}
 
 export const auth = getAuth(initializeApp(firebaseConfig));
 auth.languageCode = "ar";
@@ -149,19 +156,23 @@ export async function api(path, body) {
 }
 
 export function authMessage(err) {
-  return (
-    {
-      "auth/unauthorized-domain":
-        "النطاق " +
-        location.hostname +
-        " غير مضاف في إعدادات تسجيل الدخول بـ Firebase. تواصل مع مسؤول المنصة.",
-      "auth/popup-blocked": "اسمح بالنوافذ المنبثقة علشان تقدر تسجّل الدخول.",
-      "auth/operation-not-allowed":
-        "تسجيل Google غير مفعّل في إعدادات Firebase.",
-      "auth/network-request-failed": "راجع اتصال الإنترنت وحاول تاني.",
-      "auth/popup-closed-by-user": "تم إغلاق نافذة تسجيل الدخول.",
-    }[err.code] || "تعذّر تسجيل الدخول. حاول تاني."
-  );
+  const messages = {
+    "auth/unauthorized-domain":
+      "النطاق " +
+      location.hostname +
+      " غير مضاف في إعدادات تسجيل الدخول بـ Firebase. تواصل مع مسؤول المنصة.",
+    "auth/popup-blocked": "اسمح بالنوافذ المنبثقة علشان تقدر تسجّل الدخول.",
+    "auth/operation-not-allowed":
+      "تسجيل Google غير مفعّل في إعدادات Firebase.",
+    "auth/network-request-failed": "راجع اتصال الإنترنت وحاول تاني.",
+    "auth/popup-closed-by-user": "تم إغلاق نافذة تسجيل الدخول.",
+    "auth/cancelled-popup-request": "تم إلغاء الطلب. اضغط تسجيل الدخول تاني.",
+    "auth/web-storage-unsupported":
+      "المتصفح مانع التخزين المحلي أو الكوكيز. فعّلها وحاول تاني.",
+  };
+  if (err?.code && messages[err.code]) return messages[err.code];
+  if (err?.code) return "تعذّر تسجيل الدخول (" + err.code + ").";
+  return err?.message || "تعذّر تسجيل الدخول. حاول تاني.";
 }
 
 export const address = (i) =>
