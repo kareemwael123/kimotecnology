@@ -140,10 +140,30 @@ test("members, admin, protected URL, enrollment, revocation, wildcard, progress"
   );
   assert.ok(!JSON.stringify(await call("catalog")).includes(item.target));
   assert.equal((await call("item?slug=study", user)).target, undefined);
+  assert.ok(
+    !(await call("catalog")).items.some((i) => i.kind === "course" && i.paid),
+  );
+  const paidCourse = {
+    title: "كورس اختبار مدفوع",
+    kind: "course",
+    summary: "كورس تجريبي للتأكد من الحماية والغلاف",
+    icon: "chart",
+    cover: "https://example.com/cover.jpg",
+    paid: true,
+    price: 150,
+    slug: "paid-sample",
+    lessons: [{ title: "مقدمة", body: "محتوى تجريبي" }],
+    subdomain: true,
+  };
+  const { id: paidCourseId } = await call("admin/save", root, paidCourse);
+  assert.equal(
+    (await call("item?slug=paid-sample", user)).cover,
+    paidCourse.cover,
+  );
   const codes = (await call("admin/generate", root, { item: id, count: 10 }))
     .codes;
   assert.equal(new Set(codes).size, 10);
-  await call("redeem", user, { item: "content-plan", code: codes[0] }, 409);
+  await call("redeem", user, { item: paidCourseId, code: codes[0] }, 409);
   await call("redeem", user, { item: id, code: codes[0] });
   await call("redeem", user2, { item: id, code: codes[0] }, 409);
   assert.equal((await call("item?slug=study", user)).target, item.target);
@@ -157,7 +177,7 @@ test("members, admin, protected URL, enrollment, revocation, wildcard, progress"
   assert.equal((await call("item?slug=study", user)).locked, true);
   await call("progress", user, { id: "first-reel", idx: 1, done: true });
   assert.deepEqual((await call("item?slug=first-reel", user)).progress, [1]);
-  await call("progress", user, { id: "content-plan", idx: 0, done: true }, 403);
+  await call("progress", user, { id: paidCourseId, idx: 0, done: true }, 403);
   await call("admin/save", root, { ...item, id, paid: false });
   assert.equal((await call("item?slug=study")).target, item.target);
   await call("admin/delete", root, { id });

@@ -1402,6 +1402,78 @@ th {
     grid-template-columns: 1fr;
   }
 }
+.cardCover {
+  display: block;
+  margin: -21px -21px 16px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 20px 20px 0 0;
+  background: #f4f1ff;
+}
+.cardCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.card:hover .cardCover img {
+  transform: scale(1.03);
+}
+.detailCover {
+  width: 100%;
+  aspect-ratio: 21 / 8;
+  max-height: 300px;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 22px;
+  background: #f4f1ff;
+  border: 1px solid var(--line);
+}
+.detailCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.coverPreview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #f4f1ff;
+}
+.coverPreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.coverTools {
+  flex-wrap: wrap;
+}
+.fileBtn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.fileBtn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.staticNotice {
+  background: #fff8e6;
+  border: 1px solid #f2d58b;
+  color: #5b4300;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  margin-bottom: 18px;
+}
 .videoFrame {
   width: 100%;
   aspect-ratio: 16 / 9;

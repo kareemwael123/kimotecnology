@@ -21,8 +21,9 @@ import {
   Save,
   UserRound,
   ShieldCheck,
+  ImagePlus,
 } from "lucide-react";
-import { api, alias, copy, address, saveFile } from "./client";
+import { api, alias, copy, address, saveFile, isStatic, navigate } from "./client";
 import { Tile, icons, Spinner, Badge, types, Dialog } from "./ui";
 const labels = [
   "فيديو",
@@ -43,9 +44,10 @@ const blank = () => ({
   title: "",
   summary: "",
   slug: "",
-  kind: "tool",
+  kind: "course",
   target: "",
-  icon: "bolt",
+  cover: "",
+  icon: "book",
   subdomain: true,
   paid: false,
   hidden: false,
@@ -111,7 +113,7 @@ export default function Admin({ notify, catalog, relock, identity }) {
   async function lock() {
     await api("logout", {});
     await identity();
-    location.assign("/");
+    navigate("/");
   }
   if (!data)
     return problem ? (
@@ -139,6 +141,14 @@ export default function Admin({ notify, catalog, relock, identity }) {
           قفل الإدارة
         </button>
       </div>
+      {isStatic && (
+        <div className="staticNotice" role="status">
+          أنت على نسخة <strong>GitHub Pages</strong> (حفظ محلي في متصفحك فقط).
+          تقدر تضيف وتعدّل الكورسات وصور الغلاف والفيديو وتعاين شكلها فورًا.
+          لحفظ البيانات لكل الزوار وعرض أعضاء المنصة وحماية الأكواد فعليًا،
+          شغّل المشروع على <strong>Cloudflare Workers + D1</strong>.
+        </div>
+      )}
       <div className="adminNav">
         {[
           ["stats", "نظرة عامة", LayoutDashboard],
@@ -559,11 +569,36 @@ function Members({ issue }) {
     </div>
   );
 }
+async function compressCover(file) {
+  const bitmap = await createImageBitmap(file);
+  const maxWidth = 960;
+  const scale = Math.min(1, maxWidth / bitmap.width);
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const webp = canvas.toDataURL("image/webp", 0.78);
+  return webp.startsWith("data:image/webp")
+    ? webp
+    : canvas.toDataURL("image/jpeg", 0.78);
+}
 function Editor({ initial, error, close, busy, save }) {
   const [v, change] = useState(initial);
   const patch = (o) => change((old) => ({ ...old, ...o }));
   function lesson(i, o) {
     patch({ lessons: v.lessons.map((l, n) => (i === n ? { ...l, ...o } : l)) });
+  }
+  async function pickCover(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      patch({ cover: await compressCover(file) });
+    } catch {}
   }
   return (
     <Dialog title={v.id ? "تعديل المحتوى" : "إضافة محتوى"} wide close={close}>
@@ -618,6 +653,50 @@ function Editor({ initial, error, close, busy, save }) {
             onChange={(e) => patch({ summary: e.target.value })}
           />
         </label>
+        <div className="form">
+          <label>
+            صورة الغلاف / الخلفية (اختياري)
+            <input
+              type={isStatic ? "text" : "url"}
+              dir="ltr"
+              placeholder="https://example.com/cover.jpg"
+              value={v.cover || ""}
+              onChange={(e) => patch({ cover: e.target.value })}
+            />
+          </label>
+          <div className="actions coverTools">
+            {isStatic && (
+              <label className="light fileBtn">
+                <ImagePlus />
+                رفع صورة من الجهاز
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={pickCover}
+                />
+              </label>
+            )}
+            {v.cover && (
+              <button
+                type="button"
+                className="red"
+                onClick={() => patch({ cover: "" })}
+              >
+                إزالة الصورة
+              </button>
+            )}
+          </div>
+          {v.cover && (
+            <div className="coverPreview">
+              <img src={v.cover} alt="معاينة صورة الغلاف" />
+            </div>
+          )}
+          <small>
+            {isStatic
+              ? "تقدر تحط رابط صورة HTTPS أو ترفع صورة من جهازك مباشرة للمعاينة."
+              : "أضف رابط صورة HTTPS (بمقاس 16:9 يطلع أفضل شكل على البطاقة وصفحة الكورس)."}
+          </small>
+        </div>
         <label>
           اسم الرابط بالإنجليزية
           <input

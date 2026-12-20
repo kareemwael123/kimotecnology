@@ -251,27 +251,18 @@ function App() {
       <main className="wrap">
         <Suspense fallback={<Spinner />}>
           {route === "/admin" ? (
-            isStatic ? (
-              <div className="empty">
-                <ShieldCheck />
-                <h2>لوحة الإدارة</h2>
-                <p>
-                  لوحة الإدارة والتحقق من الأكواد يحتاجان خادم Cloudflare Workers
-                  وقاعدة بيانات D1، ولا يعملان على الاستضافة الثابتة (GitHub
-                  Pages).
-                </p>
-                <a className="btn" href={linkTo("/")}>
-                  الرئيسية
-                </a>
-              </div>
-            ) : !checked ? (
+            !checked ? (
               <Spinner />
             ) : me?.admin ? (
               <Admin
                 {...shared}
                 relock={() => {
-                  profile({ ...me, admin: false });
-                  modal("pin");
+                  if (isStatic) {
+                    navigate("/");
+                  } else {
+                    profile({ ...me, admin: false });
+                    modal("pin");
+                  }
                 }}
               />
             ) : (
@@ -719,6 +710,11 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
       <div className="crumb">
         <a href={linkTo("/")}>الرئيسية</a> / {types[item.kind]}
       </div>
+      {item.cover && (
+        <div className="detailCover">
+          <img src={item.cover} alt="" />
+        </div>
+      )}
       <div className="line detailHeading">
         <Tile icon={item.icon} />
         <div>

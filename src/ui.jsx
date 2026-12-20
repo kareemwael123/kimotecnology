@@ -102,7 +102,18 @@ export function Dialog({ close, title, children, wide = false }) {
 export function Card({ item, unlocked, saved, toggle }) {
   const isCourse = item.kind === "course";
   return (
-    <article className={"card " + (isCourse ? "course-card" : "")}>
+    <article
+      className={
+        "card " +
+        (isCourse ? "course-card " : "") +
+        (item.cover ? "has-cover" : "")
+      }
+    >
+      {item.cover && (
+        <a className="cardCover" href={linkTo("/p/" + item.slug)}>
+          <img src={item.cover} alt="" loading="lazy" />
+        </a>
+      )}
       <div className="line">
         <Tile icon={item.icon} />
         <button

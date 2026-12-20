@@ -7,7 +7,38 @@ import {
   signOut,
 } from "firebase/auth";
 import { firebaseConfig } from "./firebase-config.js";
-import { staticCatalog, staticItem, setLocalProgress } from "./static-data.js";
+import {
+  staticCatalog,
+  staticItem,
+  setLocalProgress,
+  staticAdminData,
+  staticAdminMembers,
+  staticAdminSave,
+  staticAdminDelete,
+  staticAdminGenerate,
+  staticAdminRevoke,
+} from "./static-data.js";
+
+const OWNER_HASH =
+  "82ad2457b774a03c01438544d34d93d4c924638d23aee271b9c489d780790e05";
+
+async function sha256(value) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(String(value || "").toLowerCase()),
+  );
+  return Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function isOwner(user) {
+  return Boolean(
+    user?.email &&
+      user.emailVerified &&
+      (await sha256(user.email)) === OWNER_HASH,
+  );
+}
 
 export const isStatic = true;
 export const homeDomain = "kimotechnology.net";
@@ -41,6 +72,16 @@ export function leave() {
   return signOut(auth);
 }
 
+async function requireOwner() {
+  const u = auth.currentUser;
+  if (!u || !(await isOwner(u))) {
+    const err = new Error("الحساب غير مصرح له بالإدارة.");
+    err.status = 403;
+    throw err;
+  }
+  return u;
+}
+
 export async function api(path, body) {
   if (path === "catalog") {
     return { items: staticCatalog(), domain: homeDomain };
@@ -56,11 +97,12 @@ export async function api(path, body) {
       err.status = 401;
       throw err;
     }
+    const owner = await isOwner(u);
     return {
       name: u.displayName || u.email?.split("@")[0] || "مستخدم",
       email: u.email || "",
-      canManage: false,
-      admin: false,
+      canManage: owner,
+      admin: owner,
       grants: [],
     };
   }
@@ -75,6 +117,31 @@ export async function api(path, body) {
   }
   if (path === "visit" || path === "view" || path === "logout") {
     return { ok: true };
+  }
+  if (path === "admin/data") {
+    const u = await requireOwner();
+    return staticAdminData(u);
+  }
+  if (path.startsWith("admin/members")) {
+    const u = await requireOwner();
+    const params = new URLSearchParams(path.split("?")[1] || "");
+    return staticAdminMembers(u, params.get("q") || "");
+  }
+  if (path === "admin/save") {
+    await requireOwner();
+    return staticAdminSave(body || {});
+  }
+  if (path === "admin/delete") {
+    await requireOwner();
+    return staticAdminDelete(body?.id);
+  }
+  if (path === "admin/generate") {
+    await requireOwner();
+    return staticAdminGenerate(body?.item, body?.count);
+  }
+  if (path === "admin/revoke") {
+    await requireOwner();
+    return staticAdminRevoke(body?.ref);
   }
   const err = new Error("الميزة دي محتاجة خادم Cloudflare Workers.");
   err.status = 501;
