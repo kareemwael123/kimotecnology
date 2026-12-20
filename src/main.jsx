@@ -114,7 +114,7 @@ function App() {
     }
   }
   async function identity(login = false) {
-    if (isStatic || !auth?.currentUser) {
+    if (!auth?.currentUser) {
       profile(null);
       return;
     }
@@ -226,12 +226,7 @@ function App() {
             ))}
           </nav>
           <div className="account">
-            {isStatic ? (
-              <a className="btn login" href={asset("clips/")}>
-                <Clapperboard />
-                Kimo Clips
-              </a>
-            ) : me ? (
+            {me ? (
               <button className="light login" onClick={() => modal("profile")}>
                 <UserRound />
                 {me.name.split(" ")[0]}
@@ -395,8 +390,9 @@ function App() {
           </p>
           {isStatic ? (
             <p>
-              النسخة دي بتشتغل بالكامل داخل متصفحك بدون تسجيل دخول وبدون إرسال
-              بياناتك أو ملفاتك لأي خادم.
+              تسجيل الدخول بحساب Google بيتم مباشرة عبر Firebase Auth، ومفيش
+              كلمة سر بتتخزن في الموقع. في النسخة الثابتة دي المكتبة وتقدّم
+              الدروس بيتحفظوا محليًا داخل متصفحك (localStorage) بدون خادم إضافي.
             </p>
           ) : (
             <>

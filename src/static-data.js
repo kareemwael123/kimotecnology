@@ -104,28 +104,30 @@ export const staticItems = [
 
 const PROGRESS_KEY = "kt_progress";
 
-function readProgressMap() {
+const progressKey = (uid) => (uid ? PROGRESS_KEY + ":" + uid : PROGRESS_KEY);
+
+function readProgressMap(uid) {
   try {
-    const raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+    const raw = JSON.parse(localStorage.getItem(progressKey(uid)) || "{}");
     return raw && typeof raw === "object" ? raw : {};
   } catch {
     return {};
   }
 }
 
-export function getLocalProgress(id) {
-  const list = readProgressMap()[id];
+export function getLocalProgress(id, uid) {
+  const list = readProgressMap(uid)[id];
   return Array.isArray(list) ? list : [];
 }
 
-export function setLocalProgress(id, idx, done) {
-  const all = readProgressMap();
+export function setLocalProgress(id, idx, done, uid) {
+  const all = readProgressMap(uid);
   const current = new Set(Array.isArray(all[id]) ? all[id] : []);
   if (done) current.add(idx);
   else current.delete(idx);
   all[id] = [...current].sort((a, b) => a - b);
   try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(all));
+    localStorage.setItem(progressKey(uid), JSON.stringify(all));
   } catch {}
   return all[id];
 }
@@ -137,7 +139,7 @@ export function staticCatalog() {
   }));
 }
 
-export function staticItem(slug) {
+export function staticItem(slug, uid) {
   const item = staticItems.find((entry) => entry.slug === slug);
   if (!item) {
     const err = new Error("المحتوى غير موجود.");
@@ -147,7 +149,7 @@ export function staticItem(slug) {
   return {
     ...item,
     lessonCount: item.lessons.length,
-    progress: item.kind === "course" ? getLocalProgress(item.id) : [],
+    progress: item.kind === "course" ? getLocalProgress(item.id, uid) : [],
     locked: false,
   };
 }

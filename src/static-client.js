@@ -1,8 +1,21 @@
+import { initializeApp } from "firebase/app";
+import {
+  getAuth,
+  onAuthStateChanged,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import { firebaseConfig } from "./firebase-config.js";
 import { staticCatalog, staticItem, setLocalProgress } from "./static-data.js";
 
 export const isStatic = true;
-export const auth = null;
 export const homeDomain = "kimotechnology.net";
+
+export const auth = getAuth(initializeApp(firebaseConfig));
+auth.languageCode = "ar";
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
 
 export const asset = (path) =>
   (import.meta.env.BASE_URL || "./") + String(path).replace(/^\/+/, "");
@@ -18,16 +31,15 @@ export function navigate(path) {
   location.hash = path;
 }
 
-export function watch(fn) {
-  queueMicrotask(() => fn(null));
-  return () => {};
+export const watch = (fn) => onAuthStateChanged(auth, fn);
+
+export function signIn() {
+  return signInWithPopup(auth, provider);
 }
 
-export async function signIn() {
-  throw new Error("تسجيل الدخول غير متاح في النسخة الثابتة.");
+export function leave() {
+  return signOut(auth);
 }
-
-export async function leave() {}
 
 export async function api(path, body) {
   if (path === "catalog") {
@@ -35,10 +47,30 @@ export async function api(path, body) {
   }
   if (path.startsWith("item?slug=")) {
     const slug = decodeURIComponent(path.slice("item?slug=".length));
-    return staticItem(slug);
+    return staticItem(slug, auth.currentUser?.uid);
+  }
+  if (path === "me") {
+    const u = auth.currentUser;
+    if (!u) {
+      const err = new Error("سجّل الدخول بحساب Google الأول.");
+      err.status = 401;
+      throw err;
+    }
+    return {
+      name: u.displayName || u.email?.split("@")[0] || "مستخدم",
+      email: u.email || "",
+      canManage: false,
+      admin: false,
+      grants: [],
+    };
   }
   if (path === "progress" && body) {
-    setLocalProgress(String(body.id), Number(body.idx), Boolean(body.done));
+    setLocalProgress(
+      String(body.id),
+      Number(body.idx),
+      Boolean(body.done),
+      auth.currentUser?.uid,
+    );
     return { ok: true };
   }
   if (path === "visit" || path === "view" || path === "logout") {
@@ -49,8 +81,20 @@ export async function api(path, body) {
   throw err;
 }
 
-export function authMessage() {
-  return "تسجيل الدخول غير متاح في النسخة الثابتة.";
+export function authMessage(err) {
+  return (
+    {
+      "auth/unauthorized-domain":
+        "النطاق " +
+        location.hostname +
+        " غير مضاف في إعدادات تسجيل الدخول بـ Firebase. تواصل مع مسؤول المنصة.",
+      "auth/popup-blocked": "اسمح بالنوافذ المنبثقة علشان تقدر تسجّل الدخول.",
+      "auth/operation-not-allowed":
+        "تسجيل Google غير مفعّل في إعدادات Firebase.",
+      "auth/network-request-failed": "راجع اتصال الإنترنت وحاول تاني.",
+      "auth/popup-closed-by-user": "تم إغلاق نافذة تسجيل الدخول.",
+    }[err.code] || "تعذّر تسجيل الدخول. حاول تاني."
+  );
 }
 
 export const address = (i) =>
