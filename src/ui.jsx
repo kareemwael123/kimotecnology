@@ -18,6 +18,7 @@ import {
   Bookmark,
   BookOpenCheck,
 } from "lucide-react";
+import { linkTo } from "./client";
 export const icons = {
   video: Clapperboard,
   qr: QrCode,
@@ -114,7 +115,7 @@ export function Card({ item, unlocked, saved, toggle }) {
         </button>
       </div>
       <h3 dir="auto">
-        <a href={"/p/" + item.slug}>{item.title}</a>
+        <a href={linkTo("/p/" + item.slug)}>{item.title}</a>
       </h3>
       <p>{item.summary}</p>
       <div className="cardFoot">

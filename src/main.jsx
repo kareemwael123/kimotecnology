@@ -39,12 +39,16 @@ import {
   alias,
   address,
   homeDomain,
+  isStatic,
+  asset,
+  getRoute,
+  linkTo,
+  navigate,
 } from "./client";
 import { Spinner, Tile, Badge, Card, types, Dialog, GoogleMark } from "./ui";
 import "./styles.css";
 const Local = lazy(() => import("./tools"));
 const Admin = lazy(() => import("./admin"));
-const route = location.pathname.replace(/\/$/, "") || "/";
 const links = [
   ["/", "الرئيسية", House],
   ["/tools", "الأدوات", LayoutGrid],
@@ -62,8 +66,8 @@ function remember() {
 }
 function Logo() {
   return (
-    <a className="brand" href="/" dir="ltr">
-      <img src="/assets/k.svg" alt="" />
+    <a className="brand" href={linkTo("/")} dir="ltr">
+      <img src={asset("assets/k.svg")} alt="" />
       <b>
         Kimo<span>Technology</span>
       </b>
@@ -71,6 +75,7 @@ function Logo() {
   );
 }
 function App() {
+  const [route, setRoute] = useState(getRoute);
   const [me, profile] = useState(null),
     [checked, ready] = useState(false),
     [message, say] = useState(""),
@@ -109,7 +114,7 @@ function App() {
     }
   }
   async function identity(login = false) {
-    if (!auth.currentUser) {
+    if (isStatic || !auth?.currentUser) {
       profile(null);
       return;
     }
@@ -122,12 +127,20 @@ function App() {
   }
   useEffect(() => {
     catalog();
-    try {
-      const last = Number(sessionStorage.getItem("kt_visit") || 0);
-      if (Date.now() - last >= 1800000) api("visit", {}, true).catch(() => {});
-      sessionStorage.setItem("kt_visit", Date.now());
-    } catch {}
-    return watch(async (u) => {
+    if (!isStatic) {
+      try {
+        const last = Number(sessionStorage.getItem("kt_visit") || 0);
+        if (Date.now() - last >= 1800000) api("visit", {}, true).catch(() => {});
+        sessionStorage.setItem("kt_visit", Date.now());
+      } catch {}
+    }
+    const onHash = () => {
+      setRoute(getRoute());
+      setOpen("");
+      window.scrollTo(0, 0);
+    };
+    if (isStatic) window.addEventListener("hashchange", onHash);
+    const stop = watch(async (u) => {
       try {
         await identity();
       } catch (e) {
@@ -136,6 +149,10 @@ function App() {
         ready(true);
       }
     });
+    return () => {
+      stop();
+      if (isStatic) window.removeEventListener("hashchange", onHash);
+    };
   }, []);
   function modal(next) {
     warn("");
@@ -161,7 +178,7 @@ function App() {
     } catch {}
     profile(null);
     modal("");
-    location.assign("/");
+    navigate("/");
   }
   async function unlock(e) {
     e.preventDefault();
@@ -171,7 +188,7 @@ function App() {
       const pin = new FormData(e.currentTarget).get("pin");
       await api("admin/unlock", { pin });
       await identity();
-      if (route !== "/admin") location.assign("/admin");
+      if (route !== "/admin") navigate("/admin");
       else modal("");
     } catch (e) {
       warn(e.message);
@@ -201,7 +218,7 @@ function App() {
               <a
                 key={href}
                 className={route === href ? "current" : ""}
-                href={href}
+                href={linkTo(href)}
               >
                 <Icon />
                 {text}
@@ -209,7 +226,12 @@ function App() {
             ))}
           </nav>
           <div className="account">
-            {me ? (
+            {isStatic ? (
+              <a className="btn login" href={asset("clips/")}>
+                <Clapperboard />
+                Kimo Clips
+              </a>
+            ) : me ? (
               <button className="light login" onClick={() => modal("profile")}>
                 <UserRound />
                 {me.name.split(" ")[0]}
@@ -234,7 +256,20 @@ function App() {
       <main className="wrap">
         <Suspense fallback={<Spinner />}>
           {route === "/admin" ? (
-            !checked ? (
+            isStatic ? (
+              <div className="empty">
+                <ShieldCheck />
+                <h2>لوحة الإدارة</h2>
+                <p>
+                  لوحة الإدارة والتحقق من الأكواد يحتاجان خادم Cloudflare Workers
+                  وقاعدة بيانات D1، ولا يعملان على الاستضافة الثابتة (GitHub
+                  Pages).
+                </p>
+                <a className="btn" href={linkTo("/")}>
+                  الرئيسية
+                </a>
+              </div>
+            ) : !checked ? (
               <Spinner />
             ) : me?.admin ? (
               <Admin
@@ -262,13 +297,13 @@ function App() {
               </div>
             )
           ) : route.startsWith("/p/") ? (
-            <Detail {...shared} slug={route.slice(3)} />
+            <Detail {...shared} key={route.slice(3)} slug={route.slice(3)} />
           ) : known ? (
-            <Browse {...shared} failure={failure} />
+            <Browse {...shared} route={route} failure={failure} />
           ) : (
             <div className="empty">
               <h1>الصفحة غير موجودة</h1>
-              <a className="btn" href="/">
+              <a className="btn" href={linkTo("/")}>
                 الرئيسية
               </a>
             </div>
@@ -309,16 +344,14 @@ function App() {
             {me.email}
           </p>
           <div className="form">
-            <a href="/library" className="light">
+            <a href={linkTo("/library")} className="light">
               <BookMarked />
               مكتبتي
             </a>
             {me.canManage && (
               <button
                 className="btn"
-                onClick={() =>
-                  me.admin ? location.assign("/admin") : modal("pin")
-                }
+                onClick={() => (me.admin ? navigate("/admin") : modal("pin"))}
               >
                 <Settings />
                 لوحة الإدارة
@@ -357,19 +390,28 @@ function App() {
         <Dialog title="خصوصيتك" close={() => modal("")}>
           <p>
             المونتاج وضغط الصور وإنشاء الرموز ومعالجة النصوص بيتموا داخل
-            المتصفح. المكتبة المحفوظة بتستخدم التخزين المحلي. بنعدّ جلسات
-            الزيارة ومرات فتح المحتوى بشكل إجمالي.
+            المتصفح. المكتبة المحفوظة وتقدّم الدروس في النسخة الثابتة بيستخدموا
+            التخزين المحلي (localStorage) على جهازك.
           </p>
-          <p>
-            عند تسجيل الدخول، Firebase بيتحقق من حساب Google. بنسجل معرّف الحساب
-            والاسم والبريد وتاريخ الانضمام وآخر ظهور وتفعيل الأكواد وتقدّم
-            الدروس على خادم المنصة. مسؤول المنصة يقدر يراجع بيانات العضوية. ما
-            بنطلبش كلمة سر Google في الموقع.
-          </p>
-          <p>
-            الروابط الخارجية بتفتح مواقع ليها سياسات خصوصية خاصة بيها. تسجيل
-            الخروج بينهي جلستك، ومش بيمسح عضويتك.
-          </p>
+          {isStatic ? (
+            <p>
+              النسخة دي بتشتغل بالكامل داخل متصفحك بدون تسجيل دخول وبدون إرسال
+              بياناتك أو ملفاتك لأي خادم.
+            </p>
+          ) : (
+            <>
+              <p>
+                عند تسجيل الدخول، Firebase بيتحقق من حساب Google. بنسجل معرّف
+                الحساب والاسم والبريد وتاريخ الانضمام وآخر ظهور وتفعيل الأكواد
+                وتقدّم الدروس على خادم المنصة. مسؤول المنصة يقدر يراجع بيانات
+                العضوية. ما بنطلبش كلمة سر Google في الموقع.
+              </p>
+              <p>
+                الروابط الخارجية بتفتح مواقع ليها سياسات خصوصية خاصة بيها. تسجيل
+                الخروج بينهي جلستك، ومش بيمسح عضويتك.
+              </p>
+            </>
+          )}
         </Dialog>
       )}
       {message && (
@@ -387,14 +429,14 @@ function normalize(s) {
     .replace(/[\u064b-\u065f]/g, "")
     .trim();
 }
-function Browse({ items, me, saved, toggle, failure, catalog }) {
+function Browse({ route, items, me, saved, toggle, failure, catalog }) {
   const home = route === "/",
     library = route === "/library",
     kind = pages[route];
   const [query, setQuery] = useState(""),
     [filter, choose] = useState("all");
   const term = normalize(query);
-  const granted = (i) => me?.grants.includes(i.id) || me?.admin;
+  const granted = (i) => isStatic || me?.grants.includes(i.id) || me?.admin;
   const filtered = (items || []).filter(
     (i) =>
       (!kind || i.kind === kind) &&
@@ -477,7 +519,7 @@ function Browse({ items, me, saved, toggle, failure, catalog }) {
           </div>
           <img
             className="heroArt"
-            src="/assets/hero.png"
+            src={asset("assets/hero.png")}
             alt=""
             fetchPriority="high"
           />
@@ -524,7 +566,7 @@ function Browse({ items, me, saved, toggle, failure, catalog }) {
                       <Icon />
                       {title}
                     </h2>
-                    <a href={href}>عرض الكل</a>
+                    <a href={linkTo(href)}>عرض الكل</a>
                   </div>
                   {list(entries.slice(0, 4))}
                 </section>
@@ -553,7 +595,7 @@ function Browse({ items, me, saved, toggle, failure, catalog }) {
                       : "مفيش نتائج مطابقة"}
                 </h3>
                 {library ? (
-                  <a className="light" href="/tools">
+                  <a className="light" href={linkTo("/tools")}>
                     استكشف الأدوات
                   </a>
                 ) : (
@@ -587,8 +629,8 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
     set(i);
     if (!i.locked && last.current !== i.id) {
       last.current = i.id;
-      api("view", { id: i.id }).catch(() => {});
-      if (i.slug === "clips") location.replace("/clips/");
+      if (!isStatic) api("view", { id: i.id }).catch(() => {});
+      if (i.slug === "clips") location.replace(asset("clips/"));
     }
   }
   useEffect(() => {
@@ -610,7 +652,7 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
     }
   }
   async function mark() {
-    if (!me) return modal("login");
+    if (!isStatic && !me) return modal("login");
     const done = !item.progress.includes(lesson);
     wait(true);
     try {
@@ -631,7 +673,7 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
     return error ? (
       <div className="empty">
         {error}
-        <a className="light" href="/">
+        <a className="light" href={linkTo("/")}>
           الرئيسية
         </a>
       </div>
@@ -643,7 +685,7 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
   return (
     <div className="detail">
       <div className="crumb">
-        <a href="/">الرئيسية</a> / {types[item.kind]}
+        <a href={linkTo("/")}>الرئيسية</a> / {types[item.kind]}
       </div>
       <div className="line detailHeading">
         <Tile icon={item.icon} />
@@ -662,7 +704,7 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
           <Copy />
           نسخ الرابط
         </button>
-        {!!item.subdomain && location.hostname === homeDomain && (
+        {!isStatic && !!item.subdomain && location.hostname === homeDomain && (
           <button className="light" onClick={() => copy(alias(item), notify)}>
             <Globe />
             نسخ الرابط الفرعي
@@ -703,7 +745,7 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
         </div>
       ) : item.builtin ? (
         item.slug === "clips" ? (
-          <a className="btn" href="/clips/">
+          <a className="btn" href={asset("clips/")}>
             افتح Kimo Clips
           </a>
         ) : (

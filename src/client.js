@@ -8,6 +8,12 @@ import {
 } from "firebase/auth";
 import { firebaseConfig } from "./firebase-config.js";
 
+export const isStatic = false;
+export const asset = (path) =>
+  (import.meta.env.BASE_URL || "/") + String(path).replace(/^\/+/, "");
+export const getRoute = () => location.pathname.replace(/\/$/, "") || "/";
+export const linkTo = (path) => path;
+export const navigate = (path) => location.assign(path);
 export const auth = getAuth(initializeApp(firebaseConfig));
 auth.languageCode = "ar";
 const provider = new GoogleAuthProvider();
