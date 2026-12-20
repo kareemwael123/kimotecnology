@@ -694,7 +694,7 @@ function Editor({ initial, error, close, busy, save }) {
                 <input
                   type="url"
                   dir="ltr"
-                  placeholder="https://… رابط الدرس"
+                  placeholder="https://… رابط فيديو (YouTube / Vimeo / MP4) أو رابط الدرس"
                   value={l.url || ""}
                   onChange={(e) => lesson(i, { url: e.target.value })}
                 />

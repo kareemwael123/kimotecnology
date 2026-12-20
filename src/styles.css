@@ -1402,6 +1402,21 @@ th {
     grid-template-columns: 1fr;
   }
 }
+.videoFrame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #141226;
+  margin: 14px 0 18px;
+}
+.videoFrame iframe,
+.videoFrame video {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

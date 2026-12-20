@@ -613,6 +613,41 @@ function Browse({ route, items, me, saved, toggle, failure, catalog }) {
     </>
   );
 }
+function lessonVideo(raw) {
+  if (!raw) return null;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  if (host === "youtu.be") {
+    const id = u.pathname.slice(1).split("/")[0];
+    if (/^[a-zA-Z0-9_-]{11}$/.test(id))
+      return { kind: "iframe", src: "https://www.youtube-nocookie.com/embed/" + id };
+  }
+  if (host === "youtube.com" || host === "m.youtube.com") {
+    const v =
+      u.searchParams.get("v") ||
+      u.pathname.match(/^\/(?:embed|shorts)\/([a-zA-Z0-9_-]{11})/)?.[1];
+    if (v && /^[a-zA-Z0-9_-]{11}$/.test(v))
+      return { kind: "iframe", src: "https://www.youtube-nocookie.com/embed/" + v };
+  }
+  if (host === "vimeo.com") {
+    const id = u.pathname.match(/^\/(\d+)/)?.[1];
+    if (id) return { kind: "iframe", src: "https://player.vimeo.com/video/" + id };
+  }
+  if (host === "player.vimeo.com") {
+    const id = u.pathname.match(/^\/video\/(\d+)/)?.[1];
+    if (id) return { kind: "iframe", src: "https://player.vimeo.com/video/" + id };
+  }
+  if (/\.(mp4|webm|ogg)(\?|#|$)/i.test(u.pathname + u.search)) {
+    return { kind: "video", src: u.href };
+  }
+  return null;
+}
 function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
   const [item, set] = useState(null),
     [error, say] = useState(""),
@@ -677,7 +712,8 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
       <Spinner />
     );
   const l = item.lessons?.[lesson],
-    finished = item.progress?.includes(lesson);
+    finished = item.progress?.includes(lesson),
+    video = lessonVideo(l?.url);
   return (
     <div className="detail">
       <div className="crumb">
@@ -772,11 +808,27 @@ function Detail({ slug, me, saved, toggle, checked, notify, modal, identity }) {
           </aside>
           <article className="box lesson">
             <h2>{l.title}</h2>
+            {video && (
+              <div className="videoFrame">
+                {video.kind === "video" ? (
+                  <video src={video.src} controls playsInline preload="metadata" />
+                ) : (
+                  <iframe
+                    src={video.src}
+                    title={l.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                )}
+              </div>
+            )}
             <p>{l.body}</p>
             {l.url && (
               <a className="link" href={l.url} target="_blank" rel="noreferrer">
                 <ExternalLink />
-                فتح رابط الدرس
+                {video ? "فتح الفيديو في نافذة جديدة" : "فتح رابط الدرس"}
               </a>
             )}
             <div className="actions">
